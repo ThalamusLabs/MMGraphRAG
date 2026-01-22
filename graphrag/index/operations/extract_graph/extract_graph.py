@@ -2,7 +2,7 @@
 # Licensed under the MIT License
 
 """A module containing entity_extract methods."""
-
+import weave
 import logging
 from typing import Any
 
@@ -21,9 +21,10 @@ from graphrag.index.utils.derive_from_rows import derive_from_rows
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_ENTITY_TYPES = ["organization", "person", "geo", "event"]
+DEFAULT_ENTITY_TYPES = ["object", "location", "event"]
 
 
+@weave.op
 async def extract_graph(
     text_units: pd.DataFrame,
     callbacks: WorkflowCallbacks,
@@ -51,15 +52,22 @@ async def extract_graph(
         nonlocal num_started
         text = row[text_column]
         id = row[id_column]
+        try:
+            doc_type = row['doc_type']
+        except:
+            doc_type = 'default'
+        
         result = await strategy_exec(
-            [Document(text=text, id=id)],
+            [Document(text=text, id=id, doc_type=doc_type)],
             entity_types,
             cache,
             strategy_config,
         )
+        # print(f"Result: {result}")  # --- IGNORE ---
         num_started += 1
         return [result.entities, result.relationships, result.graph]
-
+    # print(f"Starting extraction for {len(text_units)} text units")
+    # print(text_units)
     results = await derive_from_rows(
         text_units,
         run_strategy,
@@ -68,7 +76,7 @@ async def extract_graph(
         num_threads=num_threads,
         progress_msg="extract graph progress: ",
     )
-
+    # print(results)
     entity_dfs = []
     relationship_dfs = []
     for result in results:
@@ -76,6 +84,7 @@ async def extract_graph(
             entity_dfs.append(pd.DataFrame(result[0]))
             relationship_dfs.append(pd.DataFrame(result[1]))
 
+ 
     entities = _merge_entities(entity_dfs)
     relationships = _merge_relationships(relationship_dfs)
 
@@ -98,7 +107,9 @@ def _load_strategy(strategy_type: ExtractEntityStrategyType) -> EntityExtractStr
 
 
 def _merge_entities(entity_dfs) -> pd.DataFrame:
+    
     all_entities = pd.concat(entity_dfs, ignore_index=True)
+    
     return (
         all_entities.groupby(["title", "type"], sort=False)
         .agg(
@@ -117,7 +128,6 @@ def _merge_relationships(relationship_dfs) -> pd.DataFrame:
         .agg(
             description=("description", list),
             text_unit_ids=("source_id", list),
-            weight=("weight", "sum"),
         )
         .reset_index()
     )

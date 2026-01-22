@@ -36,6 +36,8 @@ class InputFileType(str, Enum):
     """The text input type."""
     json = "json"
     """The JSON input type."""
+    jpg = "jpg"
+    """The image input type."""
 
     def __repr__(self):
         """Get a string representation."""
@@ -91,6 +93,7 @@ class ModelType(str, Enum):
     # Chat Completion
     OpenAIChat = "openai_chat"
     AzureOpenAIChat = "azure_openai_chat"
+    MultiModal = "multimodal_chat"
     Chat = "chat"
 
     # Debug

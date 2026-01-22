@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import logging
 from typing import Any
 from uuid import uuid4
@@ -55,12 +56,16 @@ async def run_workflow(
             num_threads=num_threads,
         )
 
+        print(output.columns)
+        print("Extracted covariates:", len(output))
+
         await write_table_to_storage(output, "covariates", context.output_storage)
 
     logger.info("Workflow completed: extract_covariates")
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
 async def extract_covariates(
     text_units: pd.DataFrame,
     callbacks: WorkflowCallbacks,

@@ -60,7 +60,6 @@ async def build_index(
     """
     init_loggers(config=config, verbose=verbose)
 
-    # Create callbacks for pipeline lifecycle events if provided
     workflow_callbacks = (
         create_callback_chain(callbacks) if callbacks else NoopWorkflowCallbacks()
     )
@@ -77,6 +76,8 @@ async def build_index(
 
     workflow_callbacks.pipeline_start(pipeline.names())
 
+    print(f"Workflows: {[x[0] for x in pipeline.workflows]}")
+
     async for output in run_pipeline(
         pipeline,
         config,
@@ -86,6 +87,8 @@ async def build_index(
         input_documents=input_documents,
     ):
         outputs.append(output)
+
+
         if output.errors and len(output.errors) > 0:
             logger.error("Workflow %s completed with errors", output.workflow)
         else:

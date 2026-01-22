@@ -34,9 +34,7 @@ if TYPE_CHECKING:
 
     from graphrag.cache.pipeline_cache import PipelineCache
     from graphrag.callbacks.workflow_callbacks import WorkflowCallbacks
-    from graphrag.config.models.language_model_config import (
-        LanguageModelConfig,
-    )
+    from graphrag.config.models.language_model_config import LanguageModelConfig
 
 
 class OpenAIChatFNLLM:
@@ -282,8 +280,10 @@ class AzureOpenAIChatFNLLM:
         """
         if history is None:
             response = await self.model(prompt, **kwargs)
+            # print(response.output.content)
         else:
             response = await self.model(prompt, history=history, **kwargs)
+            # print(response.output.content)
         return BaseModelResponse(
             output=BaseModelOutput(
                 content=response.output.content,

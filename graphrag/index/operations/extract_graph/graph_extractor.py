@@ -13,6 +13,7 @@ from typing import Any
 import networkx as nx
 
 from graphrag.config.defaults import graphrag_config_defaults
+from graphrag.index.operations.extract_graph.typing import Document
 from graphrag.index.typing.error_handler import ErrorHandlerFn
 from graphrag.index.utils.string import clean_str
 from graphrag.language_model.protocol.base import ChatModel
@@ -25,7 +26,7 @@ from graphrag.prompts.index.extract_graph import (
 DEFAULT_TUPLE_DELIMITER = "<|>"
 DEFAULT_RECORD_DELIMITER = "##"
 DEFAULT_COMPLETION_DELIMITER = "<|COMPLETE|>"
-DEFAULT_ENTITY_TYPES = ["organization", "person", "geo", "event"]
+DEFAULT_ENTITY_TYPES = ["object", "location", "event"]
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ class GraphExtractor:
         self._on_error = on_error or (lambda _e, _s, _d: None)
 
     async def __call__(
-        self, texts: list[str], prompt_variables: dict[str, Any] | None = None
+        self, docs: list[Document], prompt_variables: dict[str, Any] | None = None
     ) -> GraphExtractionResult:
         """Call method definition."""
         if prompt_variables is None:
@@ -112,11 +113,11 @@ class GraphExtractor:
             ),
         }
 
-        for doc_index, text in enumerate(texts):
+        for doc_index, doc in enumerate(docs):
             try:
                 # Invoke the entity extraction
-                result = await self._process_document(text, prompt_variables)
-                source_doc_map[doc_index] = text
+                result = await self._process_document(doc, prompt_variables)
+                source_doc_map[doc_index] = doc.text
                 all_records[doc_index] = result
             except Exception as e:
                 logger.exception("error extracting graph")
@@ -125,7 +126,7 @@ class GraphExtractor:
                     traceback.format_exc(),
                     {
                         "doc_index": doc_index,
-                        "text": text,
+                        "text": doc.text,
                     },
                 )
 
@@ -141,14 +142,57 @@ class GraphExtractor:
         )
 
     async def _process_document(
-        self, text: str, prompt_variables: dict[str, str]
+        self, doc: Document, prompt_variables: dict[str, str]
     ) -> str:
-        response = await self._model.achat(
-            self._extraction_prompt.format(**{
-                **prompt_variables,
-                self._input_text_key: text,
-            }),
-        )
+
+        # print(doc.doc_type)
+        if doc.doc_type == "jpeg":
+            # import json
+            # prompt = {"content":[
+            #     {
+            #         "type": "text",
+            #         "text": "Analyze the following image. Describe all the entities that are present in the image. For all entities, also describe the relationships that are present between entities. Do not make up entities or relationships. Make sure that the entities and relationships you find in the image are actually there. Finally, describe each entity and relationship in detail.",
+            #     },
+            #     {
+            #         "type": "image_url",
+            #         "image_url": {
+            #             "url": f"data:image/jpeg;base64,{doc.text}"
+            #         }
+            #     }
+            # ]}
+            response = await self._model.achat(
+                # prompt=prompt,
+                prompt=doc.text,
+                is_image=True,
+            )
+            # print("Image analysis response:", response.output.content)
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+            # print("---------------")
+        else:
+            response = await self._model.achat(
+                self._extraction_prompt.format(**{
+                    **prompt_variables,
+                    self._input_text_key: doc.text,
+                }),
+            )
+        
+        if doc.doc_type == "jpeg" and not (response.output.content is None or response.output.content.strip() == ""):
+            # If the response is not empty, process it again with the textual description of the image
+            response = await self._model.achat(
+                self._extraction_prompt.format(**{
+                    **prompt_variables,
+                    self._input_text_key: response.output.content,
+                }),
+            )
+
+        
         results = response.output.content or ""
 
         # if gleanings are specified, enter a loop to extract more entities

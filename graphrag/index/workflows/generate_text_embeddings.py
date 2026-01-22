@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import logging
 
 import pandas as pd
@@ -81,6 +82,12 @@ async def run_workflow(
         embedded_fields=embedded_fields,
     )
 
+    print("Generated embeddings for the following fields:", list(output.keys()))
+    print("Number of embeddings generated for each field:", {k: len(v) for k, v in output.items()})
+
+    print(output.keys()) #Generated embeddings for the following fields: ['entity.description', 'community.full_content', 'text_unit.text']
+    print(output["entity.description"])
+
     if config.snapshots.embeddings:
         for name, table in output.items():
             await write_table_to_storage(
@@ -93,6 +100,7 @@ async def run_workflow(
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
 async def generate_text_embeddings(
     documents: pd.DataFrame | None,
     relationships: pd.DataFrame | None,

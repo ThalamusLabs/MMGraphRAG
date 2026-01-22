@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import logging
 from datetime import datetime, timezone
 from typing import cast
@@ -45,12 +46,17 @@ async def run_workflow(
         seed=seed,
     )
 
+    print("Created communities:", len(output))
+    for _, row in output.head(2).iterrows():
+        print(f"ID: {row['id'][20:]}, Human Readable ID: {row['human_readable_id']}\nTitle: {row['title']}, Level: {row['level']}, Parent: {row['parent']}, Children:{row['children']}, Size: {row['size']}\nCommunity: {row['community']}\nEntity IDs: {row['entity_ids']}\nRelationship IDs: {row['relationship_ids']}\nText Unit IDs: {row['text_unit_ids']}\n")
+
     await write_table_to_storage(output, "communities", context.output_storage)
 
     logger.info("Workflow completed: create_communities")
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
 def create_communities(
     entities: pd.DataFrame,
     relationships: pd.DataFrame,
@@ -131,6 +137,7 @@ def create_communities(
         str
     )
     final_communities["parent"] = final_communities["parent"].astype(int)
+    
     # collect the children so we have a tree going both ways
     parent_grouped = cast(
         "pd.DataFrame",

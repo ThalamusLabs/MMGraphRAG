@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import logging
 
 import pandas as pd
@@ -81,6 +82,7 @@ async def run_workflow(
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
 async def create_community_reports(
     edges_input: pd.DataFrame,
     entities: pd.DataFrame,
@@ -120,6 +122,8 @@ async def create_community_reports(
         max_input_length,
     )
 
+    print(len(communities), "communities to summarize")
+
     community_reports = await summarize_communities(
         nodes,
         communities,
@@ -133,6 +137,10 @@ async def create_community_reports(
         async_mode=async_mode,
         num_threads=num_threads,
     )
+    # print(community_reports.head())
+    print(community_reports.columns)
+    print("Created community reports:", len(community_reports))
+    assert len(community_reports) != 0, "No community reports were created."
 
     return finalize_community_reports(community_reports, communities)
 

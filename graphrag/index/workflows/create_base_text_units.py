@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import json
 import logging
 from typing import Any, cast
@@ -21,7 +22,6 @@ from graphrag.utils.storage import load_table_from_storage, write_table_to_stora
 
 logger = logging.getLogger(__name__)
 
-
 async def run_workflow(
     config: GraphRagConfig,
     context: PipelineRunContext,
@@ -32,17 +32,27 @@ async def run_workflow(
 
     chunks = config.chunks
 
-    output = create_base_text_units(
-        documents,
-        context.callbacks,
-        chunks.group_by_columns,
-        chunks.size,
-        chunks.overlap,
-        chunks.encoding_model,
-        strategy=chunks.strategy,
-        prepend_metadata=chunks.prepend_metadata,
-        chunk_size_includes_metadata=chunks.chunk_size_includes_metadata,
-    )
+    # print(documents.columns)
+    if  documents["doc_type"].iloc[0] == "jpeg":
+
+        output = create_base_image_units(documents=documents)
+
+        print("Created base image units:", len(output))
+        for _, row in output.head(2).iterrows():
+            print(f"ID: {row['id']}, Text length: {len(row['text'])}, n_tokens: {row['n_tokens']}, doc_type: {row['doc_type']}\nText extract:\n{row['text'][:50]}...\n")
+
+    else:
+        output = create_base_text_units(
+            documents,
+            context.callbacks,
+            chunks.group_by_columns,
+            chunks.size,
+            chunks.overlap,
+            chunks.encoding_model,
+            strategy=chunks.strategy,
+            prepend_metadata=chunks.prepend_metadata,
+            chunk_size_includes_metadata=chunks.chunk_size_includes_metadata,
+        )
 
     await write_table_to_storage(output, "text_units", context.output_storage)
 
@@ -50,6 +60,23 @@ async def run_workflow(
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
+def create_base_image_units(
+        documents: pd.DataFrame,
+) -> pd.DataFrame:
+    
+    # Create a new dataframe with the required columns
+    output = pd.DataFrame({
+        "id": documents["id"],
+        "text": documents["text"],
+        "document_ids": documents["id"],  # document_ids is same as id
+        "n_tokens": documents["text"].str.len(),  # n_tokens is length of text
+        "doc_type": documents["doc_type"]  # keep doc_type column
+    })
+    
+    return output
+
+@weave.op
 def create_base_text_units(
     documents: pd.DataFrame,
     callbacks: WorkflowCallbacks,
@@ -62,6 +89,7 @@ def create_base_text_units(
     chunk_size_includes_metadata: bool = False,
 ) -> pd.DataFrame:
     """All the steps to transform base text_units."""
+    # print("Creating base text units with chunk size:", size)
     sort = documents.sort_values(by=["id"], ascending=[True])
 
     sort["text_with_ids"] = list(

@@ -3,6 +3,7 @@
 
 """A module containing the extract_covariates verb definition."""
 
+import weave
 import logging
 from collections.abc import Iterable
 from dataclasses import asdict
@@ -26,9 +27,10 @@ from graphrag.language_model.manager import ModelManager
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_ENTITY_TYPES = ["organization", "person", "geo", "event"]
+DEFAULT_ENTITY_TYPES = ["object", "location", "event"]
 
 
+@weave.op
 async def extract_covariates(
     input: pd.DataFrame,
     callbacks: WorkflowCallbacks,
@@ -73,6 +75,8 @@ async def extract_covariates(
         num_threads=num_threads,
         progress_msg="extract covariates progress: ",
     )
+
+    
     return pd.DataFrame([item for row in results for item in row or []])
 
 

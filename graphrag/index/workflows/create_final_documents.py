@@ -3,6 +3,7 @@
 
 """A module containing run_workflow method definition."""
 
+import weave
 import logging
 
 import pandas as pd
@@ -27,12 +28,16 @@ async def run_workflow(
 
     output = create_final_documents(documents, text_units)
 
+    print("Created final documents:", len(output))
+    for _, row in output.head(2).iterrows():
+        print(f"ID: {row['id'][20:]}..., human_readable_id: {row['human_readable_id']}\nTitle: {row['title']}, Metadata: {row['metadata']}\nText: {row['text'][:50]}...\n")
     await write_table_to_storage(output, "documents", context.output_storage)
 
     logger.info("Workflow completed: create_final_documents")
     return WorkflowFunctionOutput(result=output)
 
 
+@weave.op
 def create_final_documents(
     documents: pd.DataFrame, text_units: pd.DataFrame
 ) -> pd.DataFrame:
